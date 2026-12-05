@@ -31,7 +31,8 @@ Install it from inside DeepSeek Harness. Nothing to download by hand. Works on W
 2. Click **Add plugin**.
 3. Paste `https://github.com/tonyous/DSH-AMP-Radio` and click **Install**.
 
-Already have an older AMP Radio? Install again with the same link to update.
+AMP updates itself: new versions download and install on their own, never while a chat is running. Have a version
+older than 2.2.8? Install again with the same link once; after that it keeps itself up to date.
 
 ## How to use it
 

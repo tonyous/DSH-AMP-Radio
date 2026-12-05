@@ -24,6 +24,7 @@ const HOME = process.env.DSH_HOME || join(os.homedir(), '.dsh');
 const SETTINGS = join(HOME, 'amp-radio', 'bar.json');
 const KEYS = ['activity', 'usage', 'live', 'cpu', 'ram', 'gpu', 'vram', 'ramcache', 'effort', 'vision', 'context', 'compact', 'ring', 'tasks', 'eta', 'amp'];
 const PROBLEMS = join(HOME, 'amp-radio', 'problems.log');
+const AMP_PKG_VERSION = (() => { try { return JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version; } catch { return '0.0.0'; } })();
 
 function clean(input) {
   const out = {position: input?.position === 'bottom' ? 'bottom' : 'top', amp: input?.amp === 'float' ? 'float' : 'bar', off: {}};
@@ -150,8 +151,7 @@ export function apply(ctx) {
 function applyAutoUpdate(ctx, borrowState) {
   let updater = null;
   ctx.effect(() => {
-    let version = '0.0.0';
-    try { version = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version; } catch {}
+    const version = AMP_PKG_VERSION;
     import('./update.mjs').then(async m => {
       let gaming = () => false;
       try { gaming = (await import('./borrow/host.mjs')).gameRunning; } catch {}
@@ -162,7 +162,10 @@ function applyAutoUpdate(ctx, borrowState) {
   }, 'amp: keep itself up to date');
   try {
     ctx.effect(() => ctx.connection.fetch.register({path: '/api/amp-update/status', methods: ['GET'], requestBody: 'buffered',
-      fetch: async () => json(updater ? updater.state() : {step: 'starting'})}), 'amp-update: status');
+      fetch: async () => json(updater ? updater.state() : {step: 'starting', running: AMP_PKG_VERSION})}), 'amp-update: status');
+    // 2.2.12: the update button in the AMP panel checks (and installs) right away instead of waiting for the timer
+    ctx.effect(() => ctx.connection.fetch.register({path: '/api/amp-update/check', methods: ['POST'], requestBody: 'buffered',
+      fetch: async () => json(updater ? await updater.check() : {step: 'starting', running: AMP_PKG_VERSION})}), 'amp-update: check now');
   } catch {}
 }
 

@@ -6,7 +6,7 @@ window.__ModuleLoader__.load({
     const h = React.createElement;
 
     // Always-available offline stations (no network needed).
-    const AMP_VERSION = '2.2.11';
+    const AMP_VERSION = '2.2.12';
     const reported = new Set();
     function ampReport(where, err) {
       const key = where + ':' + String(err?.message || err).slice(0, 80);
@@ -288,7 +288,6 @@ window.__ModuleLoader__.load({
           return new Map(arr.filter(s => s && s.id).map(s => [s.id, s]));
         } catch { return new Map(); }
       });
-      const [updateState, setUpdateState] = React.useState('idle'); // idle | checking | available | up-to-date
       const [view, setView] = React.useState('radio'); // radio | bar (stats bar settings) | borrow (Borrow my AI)
 
       // Derived values (must be declared before any useEffect that references them).
@@ -299,30 +298,48 @@ window.__ModuleLoader__.load({
         ? (searching && !results ? [] : (results || []))
         : [...favs.values(), ...STATIONS.filter(s => !favs.has(s.id))].filter(s => s && s.id);
 
+      // 2.2.12: the update button shows what AMP's own updater (update.mjs) is doing. AMP downloads and installs new
+      // versions by itself; a click only checks right now. (Before: it read a manifest DSH does not serve, so it always
+      // said "reinstall plugin to update", even on the newest version.)
+      const [upd, setUpd] = React.useState(null);
+      const [updBusy, setUpdBusy] = React.useState(false);
+      const [updFresh, setUpdFresh] = React.useState(false);
+      React.useEffect(() => {
+        let alive = true;
+        const get = () => fetch('/api/amp-update/status', {credentials: 'same-origin', cache: 'no-store'})
+          .then(r => r.ok ? r.json() : null).then(j => { if (alive && j) setUpd(j); }).catch(() => {});
+        get(); const t = setInterval(get, 60_000);
+        return () => { alive = false; clearInterval(t); };
+      }, []);
       async function checkForUpdates() {
-        setUpdateState('checking');
+        if (updBusy) return;
+        setUpdBusy(true);
         try {
-          // Current = our own installed manifest (no hardcoded version).
-          const localRes = await fetch('/plugins/dsh-amp-radio/manifest.json', {cache: 'no-store'});
-          const local = localRes.ok ? await localRes.json() : {};
-          const current = local.version || '0.0.0';
-          // Latest = GitHub raw manifest. Offline failure falls through to up-to-date.
-          let latest = null;
-          try {
-            const rem = await fetch('https://raw.githubusercontent.com/tonyous/DSH-AMP-Radio/master/manifest.json', {cache: 'no-store'});
-            if (rem.ok) latest = (await rem.json()).version;
-          } catch {}
-          if (latest && latest !== current) {
-            setUpdateState('available');
-            try { localStorage.setItem('dsh-radio-update', JSON.stringify({version: latest})); } catch {}
-            return;
-          }
-          setUpdateState('up-to-date');
-          setTimeout(() => setUpdateState('idle'), 2000);
-        } catch {
-          setUpdateState('idle');
-        }
+          const r = await fetch('/api/amp-update/check', {method: 'POST', credentials: 'same-origin', cache: 'no-store'});
+          const j = r.ok ? await r.json() : null;
+          if (j) { setUpd(j); if (j.step === 'current') { setUpdFresh(true); setTimeout(() => setUpdFresh(false), 2500); } }
+        } catch {}
+        setUpdBusy(false);
       }
+      const updateState = updBusy || upd?.step === 'installing' ? 'checking'
+        : updFresh ? 'up-to-date'
+        : ['restart', 'restarting', 'done'].includes(upd?.step) ? 'available' : 'idle';
+      const updateLabel = (() => {
+        const v = String(upd?.latest || '').replace(/^v/, ''), now = upd?.running || AMP_VERSION;
+        if (updBusy) return 'Checking for updates…';
+        switch (upd?.step) {
+          case 'current': return `AMP ${now} is up to date. It updates itself`;
+          case 'installing': return `Updating AMP to ${v}…`;
+          case 'restart': return `AMP ${v} is installed. It starts the next time DSH opens`;
+          case 'restarting': return `AMP ${v} is installed. DSH restarts by itself when nothing is running`;
+          case 'done': return `AMP updated to ${v}`;
+          case 'waiting': return `AMP ${v} installs by itself soon (waiting: ${upd.note || 'busy'})`;
+          case 'failed': case 'waiting-retry': return `AMP ${v} did not install. It tries again later`;
+          case 'offline': return 'Cannot reach GitHub. AMP checks again in 10 minutes';
+          case 'unavailable': return 'This DSH cannot install plugin updates by itself. Update AMP on the Plugins page';
+          default: return `AMP ${now} updates itself. Click to check now`;
+        }
+      })();
 
       // On mount, sync state from the shared audio (survives session switch).
       React.useEffect(() => {
@@ -818,8 +835,8 @@ window.__ModuleLoader__.load({
             h('button', {
               type: 'button',
                 className: 'dsh-radio-title-update' + (updateState === 'checking' ? ' spinning' : '') + (updateState === 'available' ? ' available' : '') + (updateState === 'up-to-date' ? ' up-to-date' : ''),
-                'aria-label': updateState === 'available' ? 'Update available (green) — reinstall plugin to update' : updateState === 'up-to-date' ? 'Up to date ✓' : updateState === 'checking' ? 'Checking for updates…' : 'Check for updates',
-                title: updateState === 'available' ? 'Update available — reinstall plugin to update' : updateState === 'up-to-date' ? 'Up to date ✓' : updateState === 'checking' ? 'Checking for updates…' : 'Check for updates',
+                'aria-label': updateLabel,
+                title: updateLabel,
               onClick: checkForUpdates,
             },
               h('svg', {viewBox: '0 0 24 24', width: 14, height: 14, fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true},

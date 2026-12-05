@@ -20,7 +20,7 @@ export function newestTag(tags) {
 }
 
 export function createUpdater({ctx, home, version, fetchImpl = globalThis.fetch, borrowState = () => null, isGaming = () => false,
-  report = () => {}, checkEveryMs = 6 * 3600_000, firstCheckMs = 120_000, quietMs = 15 * 60_000, restartHelper = process.env.AMP_RESTART_HELPER || join(process.env.HOME || '', '.local/bin/dsh-restart-when-idle'),
+  report = () => {}, checkEveryMs = 6 * 3600_000, retryMs = 10 * 60_000, firstCheckMs = 120_000, quietMs = 15 * 60_000, restartHelper = process.env.AMP_RESTART_HELPER || join(process.env.HOME || '', '.local/bin/dsh-restart-when-idle'),
   safeInstaller = join(home, 'skills', 'dsh-plugin-update', 'scripts', 'plugin_update.py'), now = Date.now} = {}) {
   const stateFile = join(home, 'amp-radio', 'update.json');
   const read = () => { try { return JSON.parse(readFileSync(stateFile, 'utf8')); } catch { return {}; } };
@@ -69,6 +69,8 @@ export function createUpdater({ctx, home, version, fetchImpl = globalThis.fetch,
     if (!latest || !newer(latest, version)) { state.step = 'current'; return state; }
     const saved = read();
     if (saved.tried === latest && saved.result === 'failed' && now() - (saved.at || 0) < 24 * 3600_000) { state.step = 'waiting-retry'; return state; }
+    // 2.2.12: already installed, only waiting for DSH's next start: never install the same version again meanwhile
+    if (saved.tried === latest && (saved.result === 'restart-required' || saved.result === 'applied') && saved.from === version) { state.step = 'restart'; return state; }
     const why = busy();
     if (why) { state.step = 'waiting'; state.note = why; return state; }
     state.step = 'installing';
@@ -81,7 +83,7 @@ export function createUpdater({ctx, home, version, fetchImpl = globalThis.fetch,
       catch (e) { res = {application: 'failed', error: {message: String(e?.message || e)}}; }
     }
     const ok = res?.application === 'applied' || res?.application === 'restart-required';
-    write({tried: latest, result: ok ? res.application : 'failed', at: now()});
+    write({tried: latest, from: version, result: ok ? res.application : 'failed', at: now()});
     report('auto update', `${version} -> ${latest}: ${res?.application}${res?.error ? ' ' + String(res.error.message || res.error.code || '').slice(0, 160) : ''}`);
     if (!ok) { state.step = 'failed'; return state; }
     if (res.application === 'restart-required') {
@@ -92,7 +94,12 @@ export function createUpdater({ctx, home, version, fetchImpl = globalThis.fetch,
     return state;
   }
 
-  let t = setTimeout(function run() { check().catch(e => report('auto update', e)).finally(() => { t = setTimeout(run, checkEveryMs); t.unref?.(); }); }, firstCheckMs);
+  // 2.2.12: a check that had to wait (a chat, a friend, a game, no internet) tries again in 10 minutes, not 6 hours,
+  // so a busy PC is never left behind. One check at a time; "Check now" in the AMP panel joins the running one.
+  let running = null;
+  const checkOnce = () => (running ??= check().catch(e => { report('auto update', e); return state; }).finally(() => { running = null; }));
+  const soon = new Set(['waiting', 'offline', 'installing']);
+  let t = setTimeout(function run() { checkOnce().finally(() => { t = setTimeout(run, soon.has(state.step) ? retryMs : checkEveryMs); t.unref?.(); }); }, firstCheckMs);
   t.unref?.();
-  return {check, state: () => ({...state}), stop() { clearTimeout(t); }};
+  return {check: checkOnce, state: () => ({...state}), stop() { clearTimeout(t); }};
 }

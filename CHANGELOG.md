@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.2.12 (5 Dec 2026)
+- The update button in the AMP panel tells the truth: up to date, updating, installed (starts the next time DeepSeek
+  Harness opens), or waiting for a chat to finish. Before, it always said "reinstall plugin to update", even on the
+  newest version. A click checks and installs right away.
+- AMP downloads and installs new versions by itself (since 2.2.8). Now a busy PC (a chat or a game running, no
+  internet) tries again in 10 minutes instead of 6 hours, and a version that is already installed is never installed
+  again while it waits for the next start.
+
 ## 2.2.11 (5 Dec 2026)
 - The AMP button shows every time: on the start page (where every new chat begins), in every chat, on every
   DeepSeek Harness version. Before, it only appeared once a chat had a message. One button for the whole page, so

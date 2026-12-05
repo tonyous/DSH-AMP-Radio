@@ -77,5 +77,28 @@ const calls = existsSync(join(home, 'installer-calls')) ? (await import('node:fs
 ok(/test dsh-amp-radio@github:tonyous\/DSH-AMP-Radio#v2.5.0/.test(calls) && /apply \/tmp\/x/.test(calls) && installs.length === before, 'careful installer used: tested on a copy, then applied with backup', calls.trim().replace(/\n/g, ' | '));
 ok(s.step === 'restarting', 'then DSH restarts when idle');
 
+// 2.2.12: installed and waiting for DSH's next start: never installed again; a busy PC retries in minutes, not hours
+{
+  const h2 = mkdtempSync(join(tmpdir(), 'amp-upd2-')); tags = [{name: 'v2.6.0'}]; result = 'restart-required';
+  const b0 = installs.length;
+  let u2 = createUpdater({safeInstaller: null, ctx, home: h2, version: '2.2.7', fetchImpl: gh, firstCheckMs: 1e9, restartHelper: '/nonexistent'});
+  let s2 = await u2.check();
+  ok(s2.step === 'restart' && installs.length === b0 + 1, 'installed, waits for the next DSH start', s2.step);
+  s2 = await u2.check();
+  ok(s2.step === 'restart' && installs.length === b0 + 1, 'the next check does not install the same version again');
+  const [c1, c2] = [u2.check(), u2.check()];
+  ok(c1 === c2, 'a click on "check now" joins a check that is already running');
+  await c1;
+  u2 = createUpdater({safeInstaller: null, ctx, home: h2, version: '2.6.0', fetchImpl: gh, firstCheckMs: 1e9});
+  s2 = await u2.check();
+  ok(s2.step === 'current', 'after the restart: up to date');
+  agentsBusy = true; tags = [{name: 'v2.7.0'}]; let n2 = 0;
+  const gh2 = async url => { n2++; return gh(url); };
+  u2 = createUpdater({safeInstaller: null, ctx, home: h2, version: '2.6.0', fetchImpl: gh2, firstCheckMs: 5, retryMs: 30, checkEveryMs: 1e9});
+  await sleep(150); u2.stop();
+  ok(n2 >= 2, 'a busy PC checks again soon instead of in 6 hours', n2 + ' checks');
+  agentsBusy = false;
+}
+
 console.log(bad ? `\n${bad} FAILED` : '\nall update checks passed');
 process.exit(bad ? 1 : 0);
