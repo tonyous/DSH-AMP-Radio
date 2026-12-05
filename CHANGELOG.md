@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.2.11 (5 Dec 2026)
+- The AMP button shows every time: on the start page (where every new chat begins), in every chat, on every
+  DeepSeek Harness version. Before, it only appeared once a chat had a message. One button for the whole page, so
+  switching chats never restarts the radio.
+- The floating AMP button always shows the white AMP mark (on light themes the mark was black on a dark button).
+- AMP's own CPU, RAM and GPU stats and its settings start even on a DeepSeek Harness without the chat-status service.
+- The AMP logo is the plugin's picture on the Plugins page.
+
 ## 2.2.10 (22 Nov 2026)
 - The "your AI is lent" line above the message box reads in full with a small pulsing dot (no more purple bar), and has
   Hide: it shrinks to a small chip, click it to show the line again. Remembered.

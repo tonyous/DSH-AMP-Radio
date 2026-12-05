@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "DSH-AMP-Radio",
-    "description": "AMP radio player for the Harness interface."
+    "title": "AMP Radio",
+    "description": "Internet radio with a live visualiser, and every chat stat in one tidy bar at the top of the chat or under the message box."
   }
 }

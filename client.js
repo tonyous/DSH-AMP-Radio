@@ -6,7 +6,7 @@ window.__ModuleLoader__.load({
     const h = React.createElement;
 
     // Always-available offline stations (no network needed).
-    const AMP_VERSION = '2.2.10';
+    const AMP_VERSION = '2.2.11';
     const reported = new Set();
     function ampReport(where, err) {
       const key = where + ':' + String(err?.message || err).slice(0, 80);
@@ -32,7 +32,8 @@ window.__ModuleLoader__.load({
     let dshMissing = [];
     const dshListeners = new Set();
     function checkDshParts() {
-      if (!document.querySelector('[data-composer-card]')) return;            // not on a chat page: nothing to judge
+      // Only inside a chat (our own bottom holder is drawn there): the start page has a message box but no stats yet.
+      if (!document.querySelector('[data-composer-card]') || !document.querySelector('[data-amp-host="bottom"]')) return;
       const missing = DSH_PARTS.filter(p => p.need && !document.querySelector(p.sel)).map(p => p.name);
       if (missing.join() !== dshMissing.join()) { dshMissing = missing; dshListeners.forEach(fn => { try { fn(); } catch {} }); }
       for (const m of missing) ampReport('dsh changed', 'not found: ' + m);
@@ -87,6 +88,8 @@ window.__ModuleLoader__.load({
       .dsh-radio-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border:1px solid rgba(76,141,255,.3);border-radius:999px;background:rgba(76,141,255,.08);color:var(--dsw-alias-label-primary,#e6e6e6);font:inherit;font-size:11px;line-height:1;cursor:pointer;transition:background .15s ease,border-color .15s ease;width:fit-content;flex-shrink:0;}
       .dsh-radio-pill-fixed{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:2147483000;box-shadow:0 4px 16px rgba(0,0,0,.4);background:rgba(20,20,24,.92);cursor:grab;height:22px;overflow:hidden;align-items:center;}
       .dsh-radio-pill-fixed:active{cursor:grabbing;}
+      [data-near=composer]>.dsh-radio-pill-fixed{left:var(--amp-pill-x);top:var(--amp-pill-y);bottom:auto;}
+      [data-near=none]>.dsh-radio-pill-fixed{display:none;}
       .dsh-radio-pill-visualizer{max-height:14px;}
       .dsh-radio-pill:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.2));}
       .dsh-radio-pill-logo{height:14px;width:auto;display:block;}
@@ -163,7 +166,8 @@ window.__ModuleLoader__.load({
     function AmpLogo(props) {
       const size = (props && props.size) || 14;
       return h('img', {
-        src: darkSurface() ? AMP_LOGO_WHITE : AMP_LOGO,
+        // 2.2.11: a surface of its own (the floating pill is always dark) decides; else the page around it.
+        src: (props && typeof props.dark === 'boolean' ? props.dark : darkSurface()) ? AMP_LOGO_WHITE : AMP_LOGO,
         alt: 'AMP',
         className: (props && props.className) || 'dsh-radio-pill-logo',
         style: {height: size + 'px', width: 'auto', display: 'block'},
@@ -776,7 +780,7 @@ window.__ModuleLoader__.load({
           onMouseDown: floating ? startDrag : undefined,
           style: floating && pillPos ? {left: pillPos.left + 'px', top: pillPos.top + 'px', transform: 'none', bottom: 'auto'} : undefined,
         },
-          h(AmpLogo, {size: 10}),
+          h(AmpLogo, {size: 10, dark: floating ? true : undefined}),
           loading ? h('span', {className: 'dsh-radio-pill-label dsh-radio-pill-loading'}, 'Connecting…') : null,
           h('canvas', {
             ref: (el) => { pillCanvasRef.current = el; },
@@ -886,7 +890,20 @@ window.__ModuleLoader__.load({
     // lived in the composer dock container that gets torn down). The slot registration
     // below only anchors this stub; the real UI lives on document.body and cleans up
     // its container on unmount.
+    // Only one AMP button ever: if DSH draws the slot twice (a second window layer, a hot reload), the extra one is empty.
+    let pillOwner = null;
     function RadioPill() {
+      const me = React.useRef({}).current;
+      const [, kick] = React.useState(0);
+      React.useEffect(() => {
+        if (!pillOwner) { pillOwner = me; kick(n => n + 1); }
+        return () => { if (pillOwner === me) { pillOwner = null; } };
+      }, [me]);
+      if (pillOwner && pillOwner !== me) return null;
+      if (!pillOwner) return null;
+      return h(RadioPillMount, null);
+    }
+    function RadioPillMount() {
       const el = React.useMemo(() => {
         const node = document.createElement('div');
         document.body.appendChild(node);
@@ -905,6 +922,21 @@ window.__ModuleLoader__.load({
           }
           if (el.parentNode !== host) host.appendChild(el);
           const docked = host !== document.body;
+          // 2.2.11: "In the bar" with no bar on screen (the start page): sit just under the message box, centred on it.
+          let near = null;
+          if (!docked && (barSettings.amp || 'bar') === 'bar') {
+            const card = [...document.querySelectorAll('[data-composer-card]')].find(x => x.getClientRects().length);
+            const r = card?.getBoundingClientRect();
+            if (r && r.width > 0 && r.bottom + 40 < window.innerHeight) near = {x: Math.round(r.left + r.width / 2), y: Math.round(r.bottom + 14)};
+          }
+          if (near) { el.dataset.near = 'composer'; el.style.setProperty('--amp-pill-x', near.x + 'px'); el.style.setProperty('--amp-pill-y', near.y + 'px'); }
+          else {
+            el.style.removeProperty('--amp-pill-x'); el.style.removeProperty('--amp-pill-y');
+            // A page with no message box at all (Plugins, Settings): "In the bar" means out of the way there; the radio
+            // keeps playing and the button is back with the next chat. "Floating" shows it everywhere, as chosen.
+            const away = !docked && (barSettings.amp || 'bar') === 'bar';
+            if (away) el.dataset.near = 'none'; else delete el.dataset.near;
+          }
           if (el.dataset.docked !== String(docked)) { el.dataset.docked = String(docked); barSettings = {...barSettings}; barNotify(); }
         };
         place();
@@ -1740,14 +1772,24 @@ html[data-amp-bar-live=top] .amp-stats{display:contents}
         document.head.appendChild(style);
         return () => style.remove();
       }, 'dsh-radio: scoped styles');
-      // Never let a missing/renamed dock slot break client boot: worst case
-      // on an unknown DSH version is a missing radio button, never an error.
+      // 2.2.11: ONE AMP button for the whole page, mounted in DSH's overlay layer (drawn on every page in every DSH
+      // version, the start page included). Before, it lived in the message-box dock, which DSH only draws inside a chat
+      // that already exists: on the start page ("New Session", where every new user lands) there was no AMP at all, and
+      // switching chats remounted it. RadioPill itself moves into the bar (top or bottom) whenever one is on screen.
+      // Fallback: a DSH without the overlay slot gets the old dock mount. Never let either break the page.
+      let mounted = false;
       try {
-        ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
-          name: 'conversation.composer.dock', id: 'dsh-radio', order: 20,
-        }, RadioPill));
-      } catch (e) {
-        console.warn('[dsh-radio] composer dock unavailable, pill not mounted:', e?.message || e);
+        ctx.slots.inject('shell.overlay', () => ctx.slots.register({name: 'shell.overlay', id: 'dsh-radio', order: 20}, RadioPill));
+        mounted = true;
+      } catch (e) { ampReport('dsh changed', 'shell.overlay: ' + (e?.message || e)); }
+      if (!mounted) {
+        try {
+          ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
+            name: 'conversation.composer.dock', id: 'dsh-radio', order: 20,
+          }, RadioPill));
+        } catch (e) {
+          console.warn('[dsh-radio] composer dock unavailable, pill not mounted:', e?.message || e);
+        }
       }
       // AMP Bar: each piece is optional; a DSH without one of these slots just skips that piece.
       ctx.effect(() => {

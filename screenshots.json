@@ -1,9 +1,9 @@
 {
   "screenshots": [
-    "docs/screenshots/top-bar.png",
-    "docs/screenshots/top-bar-open.png",
-    "docs/screenshots/phone.png",
-    "docs/screenshots/settings.png",
-    "screenshot.png"
+    "https://cdn.jsdelivr.net/gh/tonyous/DSH-AMP-Radio@v2.2.11/docs/screenshots/start-page.png",
+    "https://cdn.jsdelivr.net/gh/tonyous/DSH-AMP-Radio@v2.2.11/docs/screenshots/top-bar.png",
+    "https://cdn.jsdelivr.net/gh/tonyous/DSH-AMP-Radio@v2.2.11/docs/screenshots/top-bar-open.png",
+    "https://cdn.jsdelivr.net/gh/tonyous/DSH-AMP-Radio@v2.2.11/docs/screenshots/phone.png",
+    "https://cdn.jsdelivr.net/gh/tonyous/DSH-AMP-Radio@v2.2.11/docs/screenshots/settings.png"
   ]
 }

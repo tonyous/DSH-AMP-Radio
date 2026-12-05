@@ -64,10 +64,17 @@ ok(/Task timer/.test(out) && /Time to finish/.test(out) && (out.match(/role="swi
 {
   const e2 = load(); const sent = [];
   global.fetch = (u, o) => { if (String(u).includes('/report')) sent.push(JSON.parse(o.body)); return Promise.resolve({ok: true}); };
-  global.document.querySelector = sel => sel === '[data-composer-card]' ? {} : null;   // message box only
+  // 2.2.11: the start page (message box, no chat yet) is never judged: DSH draws no stats there
+  global.document.querySelector = sel => sel === '[data-composer-card]' ? {} : null;
+  const startPage = sent.length;
+  // a chat page: message box + AMP's own bottom holder, the DSH parts renamed
+  const chatPage = sel => sel === '[data-composer-card]' || sel === '[data-amp-host="bottom"]' ? {} : null;
   const mod2 = (() => { let f; global.window.__ModuleLoader__ = {load: m => { f = m.factory; }};
     require('vm').runInThisContext(require('fs').readFileSync(path.resolve(__dirname, '../client.js'), 'utf8'));
     return f(n => n === 'react' ? React : n === 'react-dom' ? {createPortal: x => x} : {}); })();
+  mod2.__test.checkDshParts();
+  ok(mod2.__test.getDshMissing().length === 0 && sent.length === startPage, 'self-check: the start page (no chat yet) is not reported');
+  global.document.querySelector = chatPage;
   mod2.__test.checkDshParts(); mod2.__test.checkDshParts();
   const miss = mod2.__test.getDshMissing();
   ok(miss.length === 3 && miss.includes('chat header buttons (Top position)'), 'self-check: renamed DSH parts are named', miss.join(' | '));

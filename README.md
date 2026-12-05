@@ -1,3 +1,5 @@
+<img src="https://cdn.jsdelivr.net/gh/tonyous/DSH-AMP-Radio@v2.2.11/icon.png" width="96" height="96" alt="AMP">
+
 # AMP Radio + AMP Bar for DeepSeek Harness
 
 Internet radio with a live visualiser, and every chat stat in one tidy bar.
@@ -32,6 +34,13 @@ Install it from inside DeepSeek Harness. Nothing to download by hand. Works on W
 Already have an older AMP Radio? Install again with the same link to update.
 
 ## How to use it
+
+### The AMP button
+
+The AMP button is there from the moment you open DeepSeek Harness: under the message box on the start page, then in the
+stats bar inside every chat. Click it to open the radio. Switching chats never stops the music.
+
+![The AMP button on the start page](https://cdn.jsdelivr.net/gh/tonyous/DSH-AMP-Radio@v2.2.11/docs/screenshots/start-page.png)
 
 ### The stats bar
 
@@ -133,7 +142,7 @@ Stats your setup does not have are simply skipped.
 
 | You see | Do this |
 |---|---|
-| No AMP button after installing | Restart DeepSeek Harness, then refresh the page. |
+| No AMP button after installing | Restart DeepSeek Harness, then refresh the page. On pages without a message box (Plugins, Settings) the button stays out of the way; pick **Floating** in the settings to keep it everywhere. |
 | Stats stay at the bottom even on Top | The chat header has no room at this window size, or a newer DeepSeek Harness changed the header. AMP then uses the bottom layout on its own and tries the top again later. |
 | A stat you want is missing | Check its switch in the settings. If it is on, your setup does not have that stat. |
 

@@ -16,7 +16,9 @@ import {readFileSync} from 'node:fs';
 import {join, dirname} from 'node:path';
 
 export const name = 'dsh-amp-radio';
-export const inject = ['connection', 'sessionProjections'];
+// 2.2.11: only `connection` is required. The compaction status (task timer pause) waits for sessionProjections on its
+// own, so a DSH setup without that service still gets the settings, the CPU/RAM/GPU pills and updates.
+export const inject = ['connection'];
 
 const HOME = process.env.DSH_HOME || join(os.homedir(), '.dsh');
 const SETTINGS = join(HOME, 'amp-radio', 'bar.json');
@@ -96,10 +98,14 @@ export function foldCompaction(state, event) {
 }
 
 export function apply(ctx) {
-  try {
-    ctx.sessionProjections?.register?.({key: 'ampCompaction', stateSchema: compactSchema, init: () => ({active: false, since: null}),
-      apply: foldCompaction, wire: {viewSchema: compactSchema, view: state => state}, stateVersion: 1});
-  } catch (e) { console.warn('[amp-bar] compaction status unavailable:', e?.message || e); }
+  const projection = c => {
+    try {
+      c.sessionProjections?.register?.({key: 'ampCompaction', stateSchema: compactSchema, init: () => ({active: false, since: null}),
+        apply: foldCompaction, wire: {viewSchema: compactSchema, view: state => state}, stateVersion: 1});
+    } catch (e) { console.warn('[amp-bar] compaction status unavailable:', e?.message || e); }
+  };
+  try { if (typeof ctx.inject === 'function') ctx.inject(['sessionProjections'], projection); else projection(ctx); }
+  catch (e) { console.warn('[amp-bar] compaction status unavailable:', e?.message || e); }
   if (!ctx.connection?.fetch?.register) return;
   cpuPercent();
   ctx.effect(() => ctx.connection.fetch.register({

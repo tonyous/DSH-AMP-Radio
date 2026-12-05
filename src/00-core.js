@@ -6,7 +6,7 @@ window.__ModuleLoader__.load({
     const h = React.createElement;
 
     // Always-available offline stations (no network needed).
-    const AMP_VERSION = '2.2.10';
+    const AMP_VERSION = '2.2.11';
     const reported = new Set();
     function ampReport(where, err) {
       const key = where + ':' + String(err?.message || err).slice(0, 80);
@@ -32,7 +32,8 @@ window.__ModuleLoader__.load({
     let dshMissing = [];
     const dshListeners = new Set();
     function checkDshParts() {
-      if (!document.querySelector('[data-composer-card]')) return;            // not on a chat page: nothing to judge
+      // Only inside a chat (our own bottom holder is drawn there): the start page has a message box but no stats yet.
+      if (!document.querySelector('[data-composer-card]') || !document.querySelector('[data-amp-host="bottom"]')) return;
       const missing = DSH_PARTS.filter(p => p.need && !document.querySelector(p.sel)).map(p => p.name);
       if (missing.join() !== dshMissing.join()) { dshMissing = missing; dshListeners.forEach(fn => { try { fn(); } catch {} }); }
       for (const m of missing) ampReport('dsh changed', 'not found: ' + m);
