@@ -410,9 +410,24 @@ window.__ModuleLoader__.load({
           return !document.querySelector('[data-composer-card]') || box.closest('[data-composer-card]') ? box : null;
         };
         const textOf = (box) => (box.tagName === 'TEXTAREA' ? box.value : box.textContent || '').trim();
+        // The editor makes some changes itself without an input event (select-all + Backspace, clearing after send):
+        // a watcher on the box being typed in sees those too. It moves to the new box when DSH swaps it.
+        let watched = null, observer = null;
+        const watch = (box) => {
+          if (box === watched) return;
+          if (observer) observer.disconnect();
+          watched = box;
+          observer = new MutationObserver(() => { if (watched && watched.isConnected) react(watched); });
+          observer.observe(box, {childList: true, characterData: true, subtree: true});
+        };
         const onInput = (e) => {
           const box = boxOf(e.target);
           if (!box) return;
+          watch(box);
+          react(box);
+        };
+        const onFocusIn = (e) => { const box = boxOf(e.target); if (box) watch(box); };
+        const react = (box) => {
           if (textOf(box).length === 0) {
             // Composer emptied → restore volume
             if (duckingRef.current) {
@@ -428,6 +443,7 @@ window.__ModuleLoader__.load({
           }
         };
         document.addEventListener('input', onInput, true);
+        document.addEventListener('focusin', onFocusIn, true);
 
         // Enter → restore
         const onKeyDown = (e) => {
@@ -454,6 +470,8 @@ window.__ModuleLoader__.load({
           document.removeEventListener('keydown', onKeyDown, true);
           document.removeEventListener('focusout', onBlur, true);
           document.removeEventListener('input', onInput, true);
+          document.removeEventListener('focusin', onFocusIn, true);
+          if (observer) observer.disconnect();
         };
       }, []);
 
