@@ -917,7 +917,9 @@ window.__ModuleLoader__.load({
           let host = document.body;
           if ((barSettings.amp || 'bar') === 'bar') {
             const want = document.documentElement.dataset.ampBarLive === 'top' ? 'top' : 'bottom';
-            const found = [...document.querySelectorAll('[data-amp-host="' + want + '"]')].find(x => x.isConnected && x.getClientRects().length);
+            const usable = w => [...document.querySelectorAll('[data-amp-host="' + w + '"]')].find(x => x.isConnected && x.getClientRects().length);
+            // 2.2.11: the other holder when the wanted one is not drawn yet, so the button never drops out of a chat
+            const found = usable(want) || usable(want === 'top' ? 'bottom' : 'top');
             if (found) host = found;
           }
           if (el.parentNode !== host) host.appendChild(el);
@@ -1049,9 +1051,9 @@ html[data-amp-bar-live=compact] [data-amp-over]{display:none!important}
 html[data-amp-bar-live=compact][data-amp-bar-open] [data-composer-card]+div{height:auto;max-height:60vh;overflow:auto;padding:8px 8px 34px!important;gap:4px!important;border-radius:12px;background:var(--dsw-specific-menu,#1c1c1e)}
 html[data-amp-bar-live=compact][data-amp-bar-open] [data-amp-host=bottom]{top:auto;bottom:6px}
 html[data-amp-bar-live=compact][data-amp-bar-open] [data-amp-over]{display:inline-flex!important}
-.amp-bar-amp-host{display:inline-flex;align-items:center;flex:none;margin-left:6px}
+.amp-bar-amp-host{display:inline-flex;align-items:center;flex:none;margin-left:15px}
 .amp-bar-amp-host:empty{margin:0}
-.dsh-radio-pill-docked{height:22px;overflow:hidden;align-items:center}
+.dsh-radio-pill-docked{height:24px;box-sizing:border-box;overflow:hidden;align-items:center}
 .amp-bar-note{color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:17px;margin:0}
 `;
 
@@ -1059,7 +1061,7 @@ html[data-amp-bar-live=compact][data-amp-bar-open] [data-amp-over]{display:inlin
     let barOverflow = 0, barOpen = false, barTopRetry = false, barMode = '';
     const flowListeners = new Set();
     const flowNotify = () => flowListeners.forEach(fn => { try { fn(); } catch {} });
-    const useFlow = () => React.useSyncExternalStore(fn => { flowListeners.add(fn); return () => flowListeners.delete(fn); }, () => barOverflow + (barOpen ? ':open' : ''), () => '0');
+    const useFlow = () => React.useSyncExternalStore(fn => { flowListeners.add(fn); return () => flowListeners.delete(fn); }, () => barOverflow + (barOpen ? ':open' : '') + ':' + barMode, () => '0');   // 2.2.11: the mode too, or a new chat's header keeps an empty AMP holder
     function setOpen(v) {
       barOpen = v;
       if (v) document.documentElement.dataset.ampBarOpen = '1'; else delete document.documentElement.dataset.ampBarOpen;

@@ -875,7 +875,9 @@
           let host = document.body;
           if ((barSettings.amp || 'bar') === 'bar') {
             const want = document.documentElement.dataset.ampBarLive === 'top' ? 'top' : 'bottom';
-            const found = [...document.querySelectorAll('[data-amp-host="' + want + '"]')].find(x => x.isConnected && x.getClientRects().length);
+            const usable = w => [...document.querySelectorAll('[data-amp-host="' + w + '"]')].find(x => x.isConnected && x.getClientRects().length);
+            // 2.2.11: the other holder when the wanted one is not drawn yet, so the button never drops out of a chat
+            const found = usable(want) || usable(want === 'top' ? 'bottom' : 'top');
             if (found) host = found;
           }
           if (el.parentNode !== host) host.appendChild(el);
