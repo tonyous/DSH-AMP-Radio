@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.13 (5 Dec 2026)
+- Typing lowers the music gently again, and Enter brings it back to where it was. Since 2.2.11 the AMP button loads
+  before the message box on busier setups, so AMP never saw the typing. It now listens to the whole page and works
+  with whichever message box is there, in every chat.
+
 ## 2.2.12 (5 Dec 2026)
 - The update button in the AMP panel tells the truth: up to date, updating, installed (starts the next time DeepSeek
   Harness opens), or waiting for a chat to finish. Before, it always said "reinstall plugin to update", even on the

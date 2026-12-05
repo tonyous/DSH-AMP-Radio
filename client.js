@@ -6,7 +6,7 @@ window.__ModuleLoader__.load({
     const h = React.createElement;
 
     // Always-available offline stations (no network needed).
-    const AMP_VERSION = '2.2.12';
+    const AMP_VERSION = '2.2.13';
     const reported = new Set();
     function ampReport(where, err) {
       const key = where + ':' + String(err?.message || err).slice(0, 80);
@@ -399,29 +399,35 @@ window.__ModuleLoader__.load({
       };
 
       React.useEffect(() => {
-        // Single MutationObserver catches ALL composer changes:
-        // typing, backspace, paste, cut, select-all-delete, app clear
-        const composerEl = document.querySelector('[contenteditable=true]');
-        let observer = null;
-        if (composerEl) {
-          observer = new MutationObserver(() => {
-            const text = (composerEl.textContent || '').trim();
-            if (text.length === 0) {
-              // Composer emptied → restore volume
-              if (duckingRef.current) {
-                duckingRef.current = false;
-                setDucking(false);
-              }
-            } else if (!duckingRef.current) {
-              // Composer has content → start ducking
-              if (Date.now() - lastEnterRef.current < 600) return;
-              originalVolRef.current = volumeRef.current;
-              duckingRef.current = true;
-              setDucking(true);
+        // 2.2.13: the AMP button lives in the page-wide layer since 2.2.11 and mounts once, before any message box
+        // exists and across chat switches. So never hold on to one message box: listen at the page level and read
+        // whichever box the event came from (typing, backspace, paste, cut, select-all-delete).
+        const boxOf = (el) => {
+          const box = el && el.closest ? el.closest('[contenteditable=true], [contenteditable=""], [contenteditable=plaintext-only], textarea') : null;
+          // only DSH's own message box, never the AMP search field
+          if (!box || box.closest('.dsh-radio-panel')) return null;
+          // DSH versions that mark the message box: only that box (another plugin's text field never ducks)
+          return !document.querySelector('[data-composer-card]') || box.closest('[data-composer-card]') ? box : null;
+        };
+        const textOf = (box) => (box.tagName === 'TEXTAREA' ? box.value : box.textContent || '').trim();
+        const onInput = (e) => {
+          const box = boxOf(e.target);
+          if (!box) return;
+          if (textOf(box).length === 0) {
+            // Composer emptied → restore volume
+            if (duckingRef.current) {
+              duckingRef.current = false;
+              setDucking(false);
             }
-          });
-          observer.observe(composerEl, { childList: true, characterData: true, subtree: true });
-        }
+          } else if (!duckingRef.current) {
+            // Composer has content → start ducking
+            if (Date.now() - lastEnterRef.current < 600) return;
+            originalVolRef.current = volumeRef.current;
+            duckingRef.current = true;
+            setDucking(true);
+          }
+        };
+        document.addEventListener('input', onInput, true);
 
         // Enter → restore
         const onKeyDown = (e) => {
@@ -447,7 +453,7 @@ window.__ModuleLoader__.load({
         return () => {
           document.removeEventListener('keydown', onKeyDown, true);
           document.removeEventListener('focusout', onBlur, true);
-          if (observer) observer.disconnect();
+          document.removeEventListener('input', onInput, true);
         };
       }, []);
 
